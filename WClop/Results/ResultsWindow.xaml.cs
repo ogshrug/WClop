@@ -36,6 +36,9 @@ namespace WClop.Results
 
         private const double ScreenMargin = 4;
 
+        /// <summary>The compact list's header, padding and margins, which don't scroll.</summary>
+        private const double CompactHeaderHeight = 90;
+
         /// <summary>Jobs that finish (or get skipped) within this time never flash up a "running" card.</summary>
         private static readonly TimeSpan ShowDelay = TimeSpan.FromMilliseconds(150);
 
@@ -47,6 +50,7 @@ namespace WClop.Results
         private Point? _dragStart;
         private HoverKeys? _hoverKeys;
         private bool _isCompact;
+        private System.Windows.Forms.Screen? _screen;
 
         /// <summary>While a card has the keyboard: the window the user was in, to give it back to afterwards.</summary>
         private bool _takingInput;
@@ -95,6 +99,7 @@ namespace WClop.Results
             if (hwnd != IntPtr.Zero)
                 WindowInterop.SetExcludedFromCapture(hwnd, !_settings.Ui.AllowInScreenshots);
             UpdateLayoutMode();
+            _screen = null;
             PlaceInCorner();
         }
 
@@ -107,6 +112,9 @@ namespace WClop.Results
             if (_cards.LastOrDefault() is { } newest)
                 Dismiss(newest);
         }
+
+        /// <summary>Whether a dismissed result can be brought back.</summary>
+        internal bool CanBringBack => _manager.HasRemoved;
 
         /// <summary>Bring back the most recently dismissed result.</summary>
         internal void BringBackLast()
@@ -189,11 +197,15 @@ namespace WClop.Results
             card.IsShown = true;
             _cards.Add(card);
             while (_cards.Count > MaxResults)
-                Remove(_cards[0]);
+                Dismiss(_cards[0]);
 
             card.RestartAutoHide();
             if (!IsVisible)
+            {
+                _screen = null; // opening: choose the screen afresh
                 Show();
+            }
+
             PlaceInCorner();
         }
 
@@ -256,11 +268,22 @@ namespace WClop.Results
             if (!IsVisible)
                 return;
 
-            var screen = _settings.Ui.FollowCursorScreen
-                ? System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position)
-                : System.Windows.Forms.Screen.PrimaryScreen!;
+            // Chosen once, when the results open: cards that grow or finish mustn't jump to the screen the mouse is on now.
+            if (_screen is null || !System.Windows.Forms.Screen.AllScreens.Contains(_screen))
+            {
+                _screen = _settings.Ui.FollowCursorScreen
+                    ? System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position)
+                    : System.Windows.Forms.Screen.PrimaryScreen!;
+            }
+
+            var screen = _screen;
             var area = screen.WorkingArea;
             var dpi = VisualTreeHelper.GetDpi(this);
+
+            // Never taller than the screen; the rest scrolls.
+            var available = area.Height / dpi.DpiScaleY - 2 * ScreenMargin;
+            CardsScroller.MaxHeight = Math.Max(200, available);
+            CompactScroller.MaxHeight = Math.Max(200, available - CompactHeaderHeight);
 
             double left = area.Left / dpi.DpiScaleX + ScreenMargin;
             double right = area.Right / dpi.DpiScaleX - ActualWidth - ScreenMargin;
@@ -502,7 +525,7 @@ namespace WClop.Results
                 "Higher is smaller, with more loss");
         }
 
-        /// <summary>A small slider beside a card button; <paramref name="apply"/> runs when you let go at a new value.</summary>
+        /// <summary>A small slider above a card button; <paramref name="apply"/> runs when you let go at a new value.</summary>
         private void ShowSlider(
             FrameworkElement anchor, ResultCardViewModel card, double minimum, double maximum, double step, double value,
             Func<double, string> describe, Action<double> apply, string hint)
@@ -530,7 +553,7 @@ namespace WClop.Results
             var popup = new Popup
             {
                 PlacementTarget = anchor,
-                Placement = PlacementMode.Left,
+                Placement = PlacementMode.Top,
                 StaysOpen = false,
                 AllowsTransparency = true,
                 Child = new Border
@@ -540,7 +563,7 @@ namespace WClop.Results
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(12, 10, 12, 10),
-                    Margin = new Thickness(0, 0, 6, 0),
+                    Margin = new Thickness(0, 0, 0, 6),
                     Child = new StackPanel
                     {
                         Children =
@@ -699,6 +722,21 @@ namespace WClop.Results
                 return item;
             }
 
+            if (card.IsRunning)
+            {
+                Item("Stop", true, card.Job.Cancel);
+                menu.Items.Add(new Separator());
+            }
+            else if (card.CanRetry)
+            {
+                Item("Try again", true, () => _manager.Retry(card.Job));
+                menu.Items.Add(new Separator());
+            }
+
+            Item("Open", card.CanEdit, () => OpenFile(card));
+            Item("Copy", card.CanEdit, () => _ = _actions.CopyAsync(card.Job));
+            Item("Restore original", card.CanRestore, () => _ = _actions.RestoreAsync(card.Job));
+            menu.Items.Add(new Separator());
             Item("Rename", card.CanRename && !_isCompact, () => StartRename(card));
             Item("Edit with…", card.CanEdit, () => EditWith(card), "Ctrl+E");
             Item("Share…", card.CanShare, () => _ = ShareAsync([card.Job.CurrentPath!], card));
@@ -721,6 +759,36 @@ namespace WClop.Results
             menu.IsOpen = true;
         }
 
+        private void Stop_Click(object sender, RoutedEventArgs e) => CardOf(sender)?.Job.Cancel();
+
+        private void Retry_Click(object sender, RoutedEventArgs e)
+        {
+            if (CardOf(sender) is { } card)
+                _manager.Retry(card.Job);
+        }
+
+        private void OpenLog_Click(object sender, RoutedEventArgs e) => OpenPath(Log.FilePath);
+
+        private static void OpenFile(ResultCardViewModel card)
+        {
+            if (card.CanShowFile && !OpenPath(card.Job.CurrentPath!))
+                card.Job.Status = "Windows couldn't open this file";
+        }
+
+        private static bool OpenPath(string path)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                Log.Warn($"Couldn't open {Path.GetFileName(path)}: {e.Message}");
+                return false;
+            }
+        }
+
         private void Dismiss_Click(object sender, RoutedEventArgs e)
         {
             if (CardOf(sender) is { } card)
@@ -741,7 +809,7 @@ namespace WClop.Results
             var menu = new ContextMenu
             {
                 PlacementTarget = (FrameworkElement)sender,
-                Placement = PlacementMode.Left,
+                Placement = PlacementMode.Top,
             };
             foreach (var bytes in ResultActions.FitTargets(card.Job))
             {
@@ -774,7 +842,7 @@ namespace WClop.Results
             var menu = new ContextMenu
             {
                 PlacementTarget = button,
-                Placement = PlacementMode.Left,
+                Placement = PlacementMode.Top,
             };
             foreach (var choice in ResultActions.FormatChoicesFor(card.Job, card.Codec))
             {
@@ -795,7 +863,7 @@ namespace WClop.Results
             var menu = new ContextMenu
             {
                 PlacementTarget = (FrameworkElement)sender,
-                Placement = PlacementMode.Left,
+                Placement = PlacementMode.Top,
             };
             foreach (var name in _actions.PipelinesFor(card.Job))
             {
@@ -873,7 +941,12 @@ namespace WClop.Results
             return true;
         }
 
-        private void Thumbnail_MouseDown(object sender, MouseButtonEventArgs e) => _dragStart = e.GetPosition(this);
+        private void Thumbnail_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            _dragStart = e.ClickCount == 1 ? e.GetPosition(this) : null;
+            if (e.ClickCount == 2 && CardOf(sender) is { CanEdit: true } card)
+                OpenFile(card);
+        }
 
         /// <summary>Drag the result out as a file into any app (project.md §16.1, §26.1 DoDragDrop).</summary>
         private void Thumbnail_MouseMove(object sender, MouseEventArgs e)

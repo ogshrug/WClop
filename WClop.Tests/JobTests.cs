@@ -55,6 +55,50 @@ public class OptimisationManagerTests
     }
 
     [Fact]
+    public async Task AFailedJobCanBeRetried()
+    {
+        var manager = new OptimisationManager();
+        var attempts = 0;
+        var failed = await Finished(manager, manager.Start("a", JobSource.File, "a.png", "a.png",
+            (_, _) => ++attempts == 1 ? throw new IOException("in use") : Task.FromResult(SomeResult)));
+        Assert.True(failed.CanRetry);
+
+        var retried = manager.Retry(failed);
+
+        Assert.NotNull(retried);
+        await Finished(manager, retried);
+        Assert.Equal(JobState.Succeeded, retried.State);
+        Assert.Equal("a", retried.Key);
+        Assert.False(retried.CanRetry);
+        Assert.Null(manager.Retry(retried));
+    }
+
+    [Fact]
+    public void FailuresAreExplainedInPlainWords()
+    {
+        static ToolFailedException Failed(string file) => new(new ProcessResult(file, [], 25, "", "error: cannot decode", TimeSpan.Zero));
+
+        Assert.DoesNotContain("exited with", FailureText.For(Failed(@"C:\tools\pngquant.exe")));
+        // A pipeline script's own output is what its author needs.
+        Assert.Contains("cannot decode", FailureText.For(Failed(@"C:\scripts\mine.exe")));
+        Assert.Contains("ffmpeg.exe is missing", FailureText.For(new ToolNotFoundException(Tool.Ffmpeg, [])));
+        Assert.Equal("in use", FailureText.For(new IOException("in use")));
+    }
+
+    [Fact]
+    public async Task HasRemovedFollowsTheDismissedJobs()
+    {
+        var manager = new OptimisationManager();
+        var job = await Finished(manager, manager.Start("a", JobSource.File, "a.png", null, (_, _) => Task.FromResult(SomeResult)));
+        Assert.False(manager.HasRemoved);
+
+        manager.Removed(job);
+        Assert.True(manager.HasRemoved);
+        Assert.Same(job, manager.TakeLastRemoved());
+        Assert.False(manager.HasRemoved);
+    }
+
+    [Fact]
     public async Task NewJobForSameKeyCancelsAndWaitsForTheOld()
     {
         var manager = new OptimisationManager();

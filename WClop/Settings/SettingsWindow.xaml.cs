@@ -73,13 +73,18 @@ namespace WClop.Settings
                 new Choice<CleanupInterval>(CleanupInterval.Every3Days, "After 3 days"),
                 new Choice<CleanupInterval>(CleanupInterval.Never, "Never"),
             };
-            PlacementBox.ItemsSource = new[]
+            var placements = new[]
             {
                 new Choice<OutputBehaviour>(OutputBehaviour.InPlace, "Replace the original"),
                 new Choice<OutputBehaviour>(OutputBehaviour.SameFolder, "Save a copy next to it"),
                 new Choice<OutputBehaviour>(OutputBehaviour.SpecificFolder, "Save a copy in another folder"),
                 new Choice<OutputBehaviour>(OutputBehaviour.Temporary, "Keep it in WClop's working folder"),
             };
+            PlacementBox.ItemsSource = placements;
+            AutoConvertedBox.ItemsSource = placements;
+            // A conversion you ask for never replaces the file it came from.
+            ManuallyConvertedBox.ItemsSource = placements.Where(p => p.Value != OutputBehaviour.InPlace).ToArray();
+            ShowOutput();
             VideoTierBox.ItemsSource = new[]
             {
                 new Choice<VideoTier>(VideoTier.Fast, "Fast: graphics card when available"),
@@ -143,7 +148,7 @@ namespace WClop.Settings
             RunningAppsBox.ItemsSource = RunningApps();
 
             FoldersList.ItemsSource = _folders;
-            ShowWatcher(settings.Watching.Images, hasEngine: true);
+            ShowWatcher(settings.Watching.Images);
 
             var modifiers = HotkeyManager.ModifierNames(settings.Hotkeys.Modifiers);
             ModCtrl.IsChecked = modifiers.Contains("Ctrl");
@@ -180,7 +185,7 @@ namespace WClop.Settings
         }
 
         /// <summary>
-        /// Puts the search box above the tabs. It's added here rather than in the XAML so the tabs' markup stays as it
+        /// Puts the search box above the sections. It's added here rather than in the XAML so the tabs' markup stays as it
         /// is; the search reads whatever the tabs contain.
         /// </summary>
         private void AddSearch()
@@ -201,7 +206,7 @@ namespace WClop.Settings
             // Only real edits count: switching tabs, selecting in a list or tabbing past a button doesn't.
             var isEdit = e.OriginalSource switch
             {
-                ComboBox box => box != WatchKindBox,
+                ComboBox box => box != WatchKindBox && box != OutputKindBox,
                 TextBox => e.RoutedEvent == UIElement.LostFocusEvent,
                 ToggleButton => e.RoutedEvent != UIElement.LostFocusEvent,
                 RangeBase => e.RoutedEvent != UIElement.LostFocusEvent,
@@ -260,6 +265,17 @@ namespace WClop.Settings
         {
             if (_updater is not null)
                 await _updater.InstallAsync();
+        }
+
+        /// <summary>For the running total at the bottom of Settings → General.</summary>
+        internal Func<Core.Storage.SavingsTotal> TotalSavings
+        {
+            set
+            {
+                var total = value();
+                SavingsText.Visibility = total.Files > 0 ? Visibility.Visible : Visibility.Collapsed;
+                SavingsText.Text = TrayIcon.SavingsText(total) + ".";
+            }
         }
 
         /// <summary>Runs a saved pipeline on a file, for "Try it on a file…".</summary>
@@ -432,15 +448,14 @@ namespace WClop.Settings
         {
             if (WatcherPanel is null)
                 return; // still initialising
-            ShowWatcher(CurrentWatcher, hasEngine: true);
+            ShowWatcher(CurrentWatcher);
             e.Handled = true;
         }
 
-        private void ShowWatcher(WatcherSettings watcher, bool hasEngine)
+        private void ShowWatcher(WatcherSettings watcher)
         {
             CommitFocusedTextBox();
             WatcherPanel.DataContext = watcher;
-            WatchKindNote.Visibility = hasEngine ? Visibility.Collapsed : Visibility.Visible;
             _folders.Clear();
             foreach (var folder in watcher.Folders)
                 _folders.Add(PortablePath.Expand(folder));
@@ -582,20 +597,51 @@ namespace WClop.Settings
 
         // Output
 
+        private void OutputKind_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (OutputPanel is null || ConvertedPanel is null)
+                return; // still initialising
+            ShowOutput();
+            e.Handled = true;
+        }
+
+        private void ShowOutput()
+        {
+            CommitFocusedTextBox();
+            OutputPanel.DataContext = OutputKindBox.SelectedIndex switch
+            {
+                1 => _settings.Files.Videos,
+                2 => _settings.Files.Pdfs,
+                3 => _settings.Files.Audio,
+                _ => _settings.Files.Images,
+            };
+            // PDFs are only ever PDFs.
+            ConvertedPanel.Visibility = OutputKindBox.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+            UpdateTemplatePreviews();
+        }
+
         private void Template_Changed(object sender, RoutedEventArgs e) => UpdateTemplatePreviews();
 
         private void UpdateTemplatePreviews()
         {
-            if (SameFolderPreview is null || SpecificFolderPreview is null)
-                return;
+            if (ConvertedSpecificPreview is null)
+                return; // still initialising
 
-            var sample = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots", "Screenshot 2026-09-26 101500.png");
-            SameFolderPreview.Text = Preview(SameFolderTemplateBox.Text, sample, sameFolder: true);
-            SpecificFolderPreview.Text = Preview(SpecificFolderTemplateBox.Text, sample, sameFolder: false);
+            var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            var (sample, extension, convertedExtension) = OutputKindBox.SelectedIndex switch
+            {
+                1 => (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Captures", "Recording.mp4"), ".mp4", ".webm"),
+                2 => (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Report.pdf"), ".pdf", ".pdf"),
+                3 => (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Interview.mp3"), ".mp3", ".m4a"),
+                _ => (Path.Combine(pictures, "Screenshots", "Screenshot 2026-09-26 101500.png"), ".png", ".webp"),
+            };
+            SameFolderPreview.Text = Preview(SameFolderTemplateBox.Text, sample, extension, sameFolder: true);
+            SpecificFolderPreview.Text = Preview(SpecificFolderTemplateBox.Text, sample, extension, sameFolder: false);
+            ConvertedSamePreview.Text = Preview(ConvertedSameBox.Text, sample, convertedExtension, sameFolder: true);
+            ConvertedSpecificPreview.Text = Preview(ConvertedSpecificBox.Text, sample, convertedExtension, sameFolder: false);
         }
 
-        private static string Preview(string template, string sample, bool sameFolder)
+        private static string Preview(string template, string sample, string extension, bool sameFolder)
         {
             if (string.IsNullOrWhiteSpace(template))
                 return "";
@@ -604,7 +650,7 @@ namespace WClop.Settings
                 var rendered = NameTemplate.Render(template, sample, DateTime.Now, () => 1);
                 if (sameFolder)
                     rendered = Path.Combine(Path.GetDirectoryName(sample)!, Path.GetFileName(rendered));
-                return "e.g. " + rendered + ".png";
+                return "e.g. " + rendered + extension;
             }
             catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
             {

@@ -113,7 +113,7 @@ namespace WClop.DropZone
             }
             if (files.Count == 0)
             {
-                Notice?.Invoke("No images or videos WClop can optimise in what was dropped (PDF and audio come later)");
+                Notice?.Invoke("No images, videos, PDFs or audio in what was dropped");
                 return 0;
             }
 

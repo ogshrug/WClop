@@ -122,6 +122,12 @@ public sealed class OptimisationJob : INotifyPropertyChanged
 
     public CancellationToken CancellationToken => _cancellation.Token;
 
+    /// <summary>The work of a job that failed, for <see cref="OptimisationManager.Retry"/>. Null for every other outcome.</summary>
+    internal Func<OptimisationJob, CancellationToken, Task<FileOptimisationResult>>? FailedWork { get; set; }
+
+    /// <summary>Whether it failed and can be tried again.</summary>
+    public bool CanRetry => State == JobState.Failed && FailedWork is not null;
+
     public void Cancel()
     {
         try
@@ -184,8 +190,23 @@ public sealed class OptimisationJob : INotifyPropertyChanged
     {
         < 1024 => $"{bytes} B",
         < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.##} MB",
+        < 1024 * 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.##} MB",
+        _ => $"{bytes / (1024.0 * 1024 * 1024):0.##} GB",
     };
+
+    /// <summary>How much a file changed: "−40%", "+20%" (a conversion can grow it) or "same size".</summary>
+    public static string FormatChange(long oldSize, long newSize)
+    {
+        if (oldSize <= 0)
+            return "";
+        var percent = (int)Math.Round(100.0 * (newSize - oldSize) / oldSize, MidpointRounding.AwayFromZero);
+        return percent switch
+        {
+            < 0 => $"−{-percent}%",
+            > 0 => $"+{percent}%",
+            _ => "same size",
+        };
+    }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string name = "", string? alsoNotify = null)
     {

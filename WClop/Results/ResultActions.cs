@@ -79,6 +79,23 @@ namespace WClop.Results
             }, $"Running {name}");
         }
 
+        /// <summary>Puts a result on the clipboard, as if it had just been copied and optimised.</summary>
+        public async Task CopyAsync(OptimisationJob job)
+        {
+            if (job.CurrentPath is not { } path || !File.Exists(path))
+                return;
+            try
+            {
+                await clipboard.PutResultAsync(path);
+                job.Status = "Copied";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)
+            {
+                Log.Error("Copying a result failed", e);
+                job.Status = "Couldn't copy: " + e.Message;
+            }
+        }
+
         public async Task RestoreAsync(OptimisationJob job)
         {
             if (job.Result is not { } result || job.State == JobState.Restored)
@@ -90,6 +107,7 @@ namespace WClop.Results
                 if (job.Source == JobSource.Clipboard)
                     await clipboard.PutImageFileAsync(restored);
                 job.MarkRestored(restored);
+                service.ForgetSaving(result);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

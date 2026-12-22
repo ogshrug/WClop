@@ -1,0 +1,45 @@
+<Window x:Class="WClop.Welcome.WelcomeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome to WClop"
+        Width="500" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        ThemeMode="System"
+        FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Step" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Detail" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,14" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="28,22,28,24">
+        <TextBlock Text="WClop is running" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Style="{StaticResource Detail}" Margin="0,4,0,20"
+                   Text="It makes images, videos, PDFs and audio smaller, on this PC. Originals are backed up before anything is replaced. You'll find it in the notification area, by the clock." />
+
+        <TextBlock Style="{StaticResource Step}" Text="Copy a screenshot" />
+        <TextBlock Style="{StaticResource Detail}"
+                   Text="Press Win+Shift+S, then paste anywhere. What you paste is already smaller, and a card in the corner shows by how much." />
+        <TextBlock Style="{StaticResource Step}" Text="Drag a file" />
+        <TextBlock x:Name="DropZoneDetail" Style="{StaticResource Detail}" />
+        <TextBlock Style="{StaticResource Step}" Text="Change your mind" />
+        <TextBlock x:Name="RestoreDetail" Style="{StaticResource Detail}" />
+
+        <Separator Margin="0,2,0,12" />
+        <CheckBox Content="Optimise images when they're copied" IsChecked="{Binding Clipboard.Enabled}" />
+        <CheckBox Content="Optimise new screenshots as they're saved" IsChecked="{Binding Watching.Images.Enabled}" />
+        <CheckBox Content="Optimise new screen recordings as they're saved" IsChecked="{Binding Watching.Videos.Enabled}" />
+        <CheckBox x:Name="LaunchAtLoginBox" Content="Start WClop when I sign in" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="All settings…" Padding="14,5" Margin="0,0,8,0" Click="Settings_Click" />
+            <Button Content="Done" Style="{DynamicResource AccentButtonStyle}" Padding="22,5" IsDefault="True" IsCancel="True" Click="Done_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

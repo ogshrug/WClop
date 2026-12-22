@@ -227,7 +227,7 @@ internal static class Program
                 var missed = result.MissedTarget ? " [couldn't reach the target; smallest kept]" : "";
                 Console.WriteLine(
                     $"{file}: {FormatBytes(result.OldSize)} → {FormatBytes(result.NewSize)} " +
-                    $"(-{result.SavedFraction:P0}){cropped}{formatChange}{cached}{missed}\n  → {result.OutputPath}");
+                    $"({OptimisationJob.FormatChange(result.OldSize, result.NewSize)}){cropped}{formatChange}{cached}{missed}\n  → {result.OutputPath}");
             }
             catch (OptimisationException e)
             {

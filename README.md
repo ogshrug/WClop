@@ -133,7 +133,7 @@ No. Everything runs locally with bundled tools. The only network requests are th
 <details>
 <summary><b>How do I report a bug?</b></summary>
 
-[Open an issue](https://github.com/ogshrug/WClop/issues/new/choose) and attach `%LOCALAPPDATA%\WClop\logs\wclop.log` if you can (tray menu → *Open log*).
+[Open an issue](https://github.com/ogshrug/WClop/issues/new/choose) and attach `%LOCALAPPDATA%\WClop\logs\wclop.log` if you can (tray menu → *Troubleshooting → Open log*).
 </details>
 
 ## Contributing

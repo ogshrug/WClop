@@ -100,7 +100,7 @@ Copy an image anywhere and WClop replaces it on the clipboard with the optimised
 Drag files towards the edge of the screen and a translucent tab slides out.
 
 - **Drop** to optimise. Hold **Alt** to keep the original and save the result next to it; hold **Ctrl** to optimise aggressively.
-- **At the cursor:** tap **Alt** (press and release it on its own, within about 0.3 s) while dragging and the drop zone opens right under the mouse, presets and all; tap again to hide it, or just drop. Holding Alt, and Alt shortcuts, work as before. *Settings → Results → Drop zone* picks Alt, Ctrl, Shift or nothing; this works even with the edge tab turned off, so the zone then only appears when you ask for it.
+- **At the cursor:** tap **Alt** (press and release it on its own, within about 0.3 s) while dragging and the drop zone opens right under the mouse, presets and all; tap again to hide it, or just drop. Holding Alt, and Alt shortcuts, work as before. *Settings → Drop zone* picks Alt, Ctrl, Shift or nothing; this works even with the edge tab turned off, so the zone then only appears when you ask for it.
 - **Scroll while holding the files** over the tab to pick a preset. The dots show where you are:
   - Normal (your settings)
   - Aggressive
@@ -113,7 +113,7 @@ Drag files towards the edge of the screen and a translucent tab slides out.
   - then any saved [pipelines](#pipelines) meant for the files you're dragging
 - **What you can drop:** files, folders, image links from a browser, images dragged out of browsers and chat apps, Outlook attachments and other virtual files.
 - **Folders and big drops** (a folder, or more than **30** files) open [batch mode](#batch-mode) instead of a pile of cards.
-- **Position:** right edge by default. *Settings → Results → Drop zone* picks the edge and height, and *Move it on screen…* lets you drag it into place.
+- **Position:** right edge by default. *Settings → Drop zone* picks the edge and height, and *Move it on screen…* lets you drag it into place.
 - It's hidden when no drag is happening and doesn't appear in screenshots.
 
 ## Watched folders
@@ -139,9 +139,10 @@ New files in these folders are optimised automatically.
 
 Each job shows a card in a corner of the screen (**bottom right**, on the screen the mouse is on).
 
-- **Shows:** a thumbnail, the file name, *old → new size (−%)*, dimensions (with the codec for videos and audio, e.g. *1920 × 1080 · H.264*), and progress while working.
+- **Shows:** a thumbnail, the file name, *old → new size (−%)* (a conversion that comes out bigger shows *+%*, not in green), dimensions (with the codec for videos and audio, e.g. *1920 × 1080 · H.264*), and progress while working.
 - **Buttons:**
-  - **Dismiss**, **Restore** the original, **Show in Explorer**
+  - **Dismiss** (✕): hides the card. While it's still working, the work carries on; **Stop** (□, beside it) cancels it and leaves the file as it was
+  - **Restore** the original, **Show in Explorer**
   - **Downscale:** a slider from 10% to 100%, showing the size as you drag; let go and it's redone from the original, like the − and 1–9 hotkeys
   - **Compression:** a slider for the compression factor (5–100) for images, videos and audio, or the DPI for PDFs; also redone from the original
   - **Crop:** opens a row on the card with 16:9, 4:3, 1:1, 9:16 and 1.91:1 (one click crops), a **Smart** toggle that keeps the most detailed part of an image instead of the centre, and a width × height box (Enter crops). Crops always start from the original, so cropping again never compounds, and *Restore* brings back the whole picture. Images and videos (GIFs keep their animation).
@@ -151,13 +152,14 @@ Each job shows a card in a corner of the screen (**bottom right**, on the screen
   - **Run a pipeline** (the lightning bolt, when you have saved pipelines that suit the file)
 - **Format bar:** a row of formats along the bottom of the card; one click converts the result (from the original) to that format. Only formats that make sense for the file are shown, never the one it already is, and the codec is named where the extension doesn't say it: *mp4 · HEVC*, *webm · VP9*, *m4a · AAC*, *ogg · Opus*. For videos and audio "already is" goes by codec, so an H.264 MP4 is still offered *mp4 · HEVC*. Turn it off in *Settings → Results* to get the *Convert to…* button back.
 - **Rename:** click the file name, type, and press Enter (Esc cancels). The extension is kept if you leave it off, and a name that's taken is refused rather than replacing the other file.
-- **Right-click** a card for everything at once: rename, Edit with, Share, Crop, Convert to, Show in Explorer, Dismiss.
-- **Drag the thumbnail** into any app to use the file.
+- **If it fails**, the card says why and offers **Try again**, **Show in Explorer** and **Open log**.
+- **Right-click** a card for everything at once: Open, Copy, Restore, rename, Edit with, Share, Crop, Convert to, Show in Explorer, Dismiss (and Stop or Try again when they apply).
+- **Drag the thumbnail** into any app to use the file, or **double-click** it to open it.
 - **Hover** a card to keep it, and to point the hotkeys at it.
-- **Compact list:** when more than **5** results are showing (*Settings → Results*), they collapse into one list with a checkbox per row. **Ctrl+A** selects every row and **Esc** clears the selection while the mouse is over the list; the **Drag** handle drags all the selected files (or all of them, if none are selected) into another app at once, and the header buttons share or dismiss the selection. Rows keep their thumbnail (drag one out on its own) and right-click menu.
-- **Auto-hide** after **30 s** (**10 s** for clipboard results).
+- **Compact list:** when more than **5** results are showing (*Settings → Results*), they collapse into one list with a checkbox per row. **Ctrl+A** selects every row and **Esc** clears the selection while the mouse is over the list; the **Drag** handle drags all the selected files (or all of them, if none are selected) into another app at once, and the header buttons share or dismiss the selection. Rows keep their thumbnail (drag one out on its own) and right-click menu. A list taller than the screen scrolls.
+- **Auto-hide** after **30 s** (**10 s** for clipboard results). Failures stay for at least 2 minutes.
 - **Hidden from screenshots** by default, so they don't end up in the screenshot you're taking.
-- Dismissed cards can be brought back (Ctrl+Alt+Shift+=).
+- Dismissed cards can be brought back (Ctrl+Alt+Shift+=, or tray → *Bring back the last result*).
 
 ## Hotkeys
 
@@ -207,6 +209,8 @@ For folders and big selections: tray → *Batch optimise a folder…*, dropping 
 - A table of every file with its type, status, before, after and saving, plus running totals; you can sort by any column.
 - **Every original is backed up first** into `batch-backups\batch-<time>`, which is never cleaned up automatically.
 - **Options:** the preset (the drop-zone presets), keep originals, include subfolders.
+- **Drop files or folders on the window** to add them before you start. Once a batch has finished, a drop (or **New batch**) begins the next one.
+- **Double-click** a row to open the file.
 - **Stop**, **Restore all** (puts back byte-identical originals) and **Open backups**.
 - Several files are processed in parallel, but videos one at a time.
 
@@ -335,7 +339,7 @@ Set per file type in *Settings → Output*, separately for optimised files, auto
 - **Specific folder**: a template such as **`%P/optimised/%f`**.
 - **Temporary**: keep it in the working folder; the original is untouched.
 
-Templates use `%f` (name), `%e` (extension), `%P` (parent folder), `%y %m %d %H %M %S` (date and time), `%r` (random) and `%i` (counter), plus environment variables. The Output tab shows a live preview.
+Templates use `%f` (name), `%e` (extension), `%P` (parent folder), `%y %m %d %H %M %S` (date and time), `%r` (random) and `%i` (counter), plus environment variables. *Settings → Output* shows a live preview.
 
 ## Backups, restore and safety
 
@@ -344,38 +348,39 @@ Templates use `%f` (name), `%e` (extension), `%P` (parent folder), `%y %m %d %H 
 - WClop never overwrites a file that isn't the original or its own output; it picks a new name instead.
 - A file that's still being written, or that another program has open for a moment, is waited for rather than failed.
 - WClop checks its bundled tools against their checksums at startup and tells you if any were damaged or changed.
-- Errors are logged to `%LOCALAPPDATA%\WClop\logs\wclop.log` (rotated at 5 MB); *Open log* is in the tray menu.
+- Errors are logged to `%LOCALAPPDATA%\WClop\logs\wclop.log` (rotated at 5 MB); tray menu → *Troubleshooting → Open log*.
 
 ## Tray icon
 
 The clipboard-with-a-W icon's colour shows the state: **blue** running, **amber** skipping the next copy, **grey** stopped. Click it to open Settings; the state can be changed from its menu or with Ctrl+Alt+Shift+P.
 
 The menu has:
+- the space WClop has saved so far, and across how many files (also in *Settings → General*). Redoing a file counts once, and restoring it takes it off again
 - Settings
 - the state options
 - Optimise copied images
-- Optimise new images in watched folders
-- the hotkey list with each key's status
+- Optimise new images, and new videos, in watched folders
+- Bring back the last result
 - Clear results (also empties the clipboard collection)
 - Batch optimise a folder…
-- Open working folder
-- Open settings file
-- Open log
-- Log clipboard formats (a troubleshooting option)
+- the hotkey list with each key's status
+- How WClop works… (the welcome window shown on first launch: three things to try, and the main switches)
+- Troubleshooting: Open log, Open working folder, Open settings file, Log clipboard formats
 - Exit
 
 ## Settings window
 
 Changes apply as you make them.
 
-**Search** (the box at the top, or Ctrl+F) looks through every tab as you type: setting names, section headings and the explanations under them. It forgives typos and American spellings ("clipbaord", "color") and abbreviations ("wtrmrk"). Pick a result (click, or arrows and Enter) to jump to its tab, scroll to it and highlight it; Escape clears the box.
+**Search** (the box at the top, or Ctrl+F) looks through every section as you type: setting names, section headings and the explanations under them. It forgives typos and American spellings ("clipbaord", "color") and abbreviations ("wtrmrk"). Pick a result (click, or arrows and Enter) to jump to its tab, scroll to it and highlight it; Escape clears the box.
 
 - **General:** start when you sign in, Explorer menu, Send To, updates, working folder, cleanup interval, version.
 - **Clipboard:** what to optimise, collecting results, ignored apps (pick from running apps), extra formats to leave alone, clipboard history, Remote Desktop.
 - **Watched folders:** folders per kind, limits, skipped formats, quiet folders.
 - **Compression:** factor slider, video tier and encoder, fps cap, audio and its cover art, PDF DPI, automatic conversions, metadata.
-- **Output:** where files go, name templates with a preview.
-- **Results:** card corner and screen, auto-hide times, drag out, visibility in screenshots, drop zone, its position and the key that brings it to the cursor, the format bar, when the compact list takes over, and the app *Edit with…* opens for images, videos, PDFs and audio.
+- **Output:** where files go and what copies are called, separately for images, videos, PDFs and audio, with a preview.
+- **Results:** card corner and screen, auto-hide times, drag out, visibility in screenshots, the format bar, when the compact list takes over, and the app *Edit with…* opens for images, videos, PDFs and audio.
+- **Drop zone:** on or off, its edge and position, and the key that brings it to the cursor.
 - **Hotkeys:** modifiers, each key on or off, remapping, conflicts.
 - **Watermark:** the image, position, opacity, size and margin, with a live preview.
 - **Pipelines:** everything in [Pipelines](#pipelines), and connecting an [AI assistant](#ai-assistants-mcp).

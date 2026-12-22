@@ -10,8 +10,8 @@ By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 - the WClop version (*Settings → General*) and your Windows version;
 - what you did, what you expected, and what happened instead;
-- the log, `%LOCALAPPDATA%\WClop\logs\wclop.log` (tray menu → *Open log*). Look it over first: it contains file paths;
-- for clipboard problems, which app you copied from. Tray menu → *Log clipboard formats* writes the formats of the next copy to the log, which shows what WClop saw;
+- the log, `%LOCALAPPDATA%\WClop\logs\wclop.log` (tray menu → *Troubleshooting → Open log*). Look it over first: it contains file paths;
+- for clipboard problems, which app you copied from. Tray menu → *Troubleshooting → Log clipboard formats* writes the formats of the next copy to the log, which shows what WClop saw;
 - for a file that fails to optimise, the file itself if you can share it.
 
 Security problems go through [SECURITY.md](SECURITY.md) instead, not public issues.

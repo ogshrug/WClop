@@ -19,8 +19,11 @@ namespace WClop.Results
     {
         private const int ThumbnailPixels = 144;
 
+        private static readonly TimeSpan FailedAutoHide = TimeSpan.FromMinutes(2);
+
         private readonly Dispatcher _dispatcher;
         private readonly DispatcherTimer _autoHide;
+        private readonly TimeSpan _autoHideAfter;
         private ImageSource? _thumbnail;
         private string? _dimensions;
         private bool _isHovered;
@@ -40,6 +43,7 @@ namespace WClop.Results
         {
             Job = job;
             _dispatcher = dispatcher;
+            _autoHideAfter = autoHideAfter;
             _autoHide = new DispatcherTimer(autoHideAfter, DispatcherPriority.Background, (_, _) => dismiss(this), dispatcher);
             _autoHide.Stop();
             job.PropertyChanged += OnJobChanged;
@@ -65,6 +69,16 @@ namespace WClop.Results
 
         public double ProgressPercent => (Job.Progress ?? 0) * 100;
         public bool IsFailed => Job.State == JobState.Failed;
+
+        /// <summary>A failed job can be run again from its card.</summary>
+        public bool CanRetry => Job.CanRetry;
+
+        /// <summary>A failed card offers what to do about it instead of the usual buttons.</summary>
+        public bool ShowToolbar => !IsFailed;
+
+        /// <summary>Hiding a card doesn't stop its work, so say so while there is some.</summary>
+        public string DismissHint => IsRunning ? "Hide (keeps working)" : "Dismiss";
+
         public bool IsSucceeded => Job.State == JobState.Succeeded;
         public bool CanRestore => Job.State == JobState.Succeeded && Job.Result is not null;
         public bool CanShowFile => Job.CurrentPath is { } path && File.Exists(path);
@@ -176,10 +190,13 @@ namespace WClop.Results
         }
 
         public string? SizeText => Job.Result is { } r && Job.State == JobState.Succeeded
-            ? $"{FormatBytes(r.OldSize)} → {FormatBytes(r.NewSize)}  (−{r.SavedFraction:P0})"
+            ? $"{OptimisationJob.FormatBytes(r.OldSize)} → {OptimisationJob.FormatBytes(r.NewSize)}  ({OptimisationJob.FormatChange(r.OldSize, r.NewSize)})"
             : null;
 
         public bool HasSizeText => SizeText is not null;
+
+        /// <summary>A conversion can come out bigger: that isn't shown in green.</summary>
+        public bool HasGrown => HasSizeText && Job.Result!.NewSize > Job.Result.OldSize;
 
         public ImageSource? Thumbnail
         {
@@ -213,6 +230,8 @@ namespace WClop.Results
         public void RestartAutoHide()
         {
             _autoHide.Stop();
+            // A failure stays long enough to be noticed and dealt with.
+            _autoHide.Interval = IsFailed && _autoHideAfter < FailedAutoHide ? FailedAutoHide : _autoHideAfter;
             // Not while you're typing a name or choosing a crop either.
             if (AutoHideEnabled && Job.IsFinished && !IsHovered && !IsRenaming && !IsCropOpen)
                 _autoHide.Start();
@@ -233,10 +252,14 @@ namespace WClop.Results
             Notify(nameof(IsProgressIndeterminate));
             Notify(nameof(ProgressPercent));
             Notify(nameof(IsFailed));
+            Notify(nameof(CanRetry));
+            Notify(nameof(ShowToolbar));
+            Notify(nameof(DismissHint));
             Notify(nameof(IsSucceeded));
             Notify(nameof(CanRestore));
             Notify(nameof(SizeText));
             Notify(nameof(HasSizeText));
+            Notify(nameof(HasGrown));
             Notify(nameof(CompactDetail));
             Notify(nameof(CanShowFile));
             Notify(nameof(CanConvert));
@@ -415,13 +438,6 @@ namespace WClop.Results
             image.Freeze();
             return (image, width, height);
         }
-
-        private static string FormatBytes(long bytes) => bytes switch
-        {
-            < 1024 => $"{bytes} B",
-            < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
-            _ => $"{bytes / (1024.0 * 1024):0.##} MB",
-        };
 
         private bool Set<T>(ref T field, T value, string? alsoNotify = null, [CallerMemberName] string name = "")
         {

@@ -128,11 +128,41 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- A slim scroll bar for when there are more results than fit on the screen. -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="MinWidth" Value="8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border CornerRadius="3" Background="#8CA8A8A8" Margin="1,0" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolbarDivider" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Margin" Value="5,0" />
+            <Setter Property="Fill" Value="#33FFFFFF" />
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="10">
-        <!-- Full cards (up to the compact-list threshold). -->
-        <ItemsControl x:Name="Cards">
+    <Grid>
+        <!-- Full cards (up to the compact-list threshold). The margin leaves room for their shadows. -->
+        <ScrollViewer x:Name="CardsScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <ItemsControl x:Name="Cards" Margin="10">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border CornerRadius="10"
@@ -150,6 +180,7 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="72" />
@@ -164,7 +195,7 @@
                                     CornerRadius="6"
                                     Background="#22FFFFFF"
                                     Cursor="Hand"
-                                    ToolTip="Drag into another app"
+                                    ToolTip="Drag into another app, or double-click to open"
                                     PreviewMouseLeftButtonDown="Thumbnail_MouseDown"
                                     PreviewMouseMove="Thumbnail_MouseMove">
                                 <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="3"
@@ -195,7 +226,7 @@
                                            Foreground="{StaticResource SecondaryText}"
                                            TextWrapping="Wrap"
                                            Margin="0,2,0,0" />
-                                <TextBlock Text="{Binding SizeText}"
+                                <TextBlock x:Name="SizeText" Text="{Binding SizeText}"
                                            Foreground="{StaticResource SuccessText}"
                                            FontWeight="SemiBold"
                                            Margin="0,4,0,0"
@@ -214,36 +245,57 @@
                                              Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />
                             </StackPanel>
 
-                            <!-- Three columns of small buttons keep the card compact. -->
-                            <WrapPanel Grid.Column="2" Width="78" VerticalAlignment="Top">
-                                <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Dismiss" AutomationProperties.Name="Dismiss"
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Button Style="{StaticResource IconButton}" Content="&#xE71A;" ToolTip="Stop" AutomationProperties.Name="Stop"
+                                        Click="Stop_Click" Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="{Binding DismissHint}" AutomationProperties.Name="Dismiss"
                                         Click="Dismiss_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE7A7;" ToolTip="Restore original" AutomationProperties.Name="Restore original"
-                                        IsEnabled="{Binding CanRestore}" Click="Restore_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="Show in Explorer" AutomationProperties.Name="Show in Explorer"
-                                        IsEnabled="{Binding CanShowFile}" Click="ShowInFolder_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE71F;" ToolTip="Downscale…" AutomationProperties.Name="Downscale"
-                                        IsEnabled="{Binding CanDownscale}" Click="Downscale_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE9E9;" ToolTip="Compression…" AutomationProperties.Name="Compression"
-                                        IsEnabled="{Binding CanCompress}" Click="Compression_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE7A8;" ToolTip="Crop…" AutomationProperties.Name="Crop"
-                                        IsEnabled="{Binding CanCrop}" Click="Crop_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE73F;" ToolTip="Fit under a size…" AutomationProperties.Name="Fit under a size"
-                                        IsEnabled="{Binding CanFit}" Click="Fit_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE72D;" ToolTip="Share…" AutomationProperties.Name="Share"
-                                        IsEnabled="{Binding CanShare}" Click="Share_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="Edit with… (Ctrl+E)" AutomationProperties.Name="Edit with"
-                                        IsEnabled="{Binding CanEdit}" Click="EditWith_Click" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE8AB;" ToolTip="Convert to…" AutomationProperties.Name="Convert to"
-                                        IsEnabled="{Binding CanConvert}" Click="Convert_Click"
-                                        Visibility="{Binding ShowConvertButton, Converter={StaticResource Visible}}" />
-                                <Button Style="{StaticResource IconButton}" Content="&#xE945;" ToolTip="Run a pipeline…" AutomationProperties.Name="Run a pipeline"
-                                        IsEnabled="{Binding CanRunPipeline}" Click="RunPipeline_Click"
-                                        Visibility="{Binding HasPipelines, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+
+                            <!-- What you can do with it, grouped: undo, change it, use it. -->
+                            <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="-5,6,-5,0" LastChildFill="False"
+                                       Visibility="{Binding ShowToolbar, Converter={StaticResource Visible}}">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="Edit with… (Ctrl+E)" AutomationProperties.Name="Edit with"
+                                            IsEnabled="{Binding CanEdit}" Click="EditWith_Click" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE72D;" ToolTip="Share…" AutomationProperties.Name="Share"
+                                            IsEnabled="{Binding CanShare}" Click="Share_Click" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="Show in Explorer" AutomationProperties.Name="Show in Explorer"
+                                            IsEnabled="{Binding CanShowFile}" Click="ShowInFolder_Click" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE7A7;" ToolTip="Restore original" AutomationProperties.Name="Restore original"
+                                            IsEnabled="{Binding CanRestore}" Click="Restore_Click" />
+                                    <Rectangle Style="{StaticResource ToolbarDivider}" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE71F;" ToolTip="Downscale…" AutomationProperties.Name="Downscale"
+                                            IsEnabled="{Binding CanDownscale}" Click="Downscale_Click" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE9E9;" ToolTip="Compression…" AutomationProperties.Name="Compression"
+                                            IsEnabled="{Binding CanCompress}" Click="Compression_Click" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE7A8;" ToolTip="Crop…" AutomationProperties.Name="Crop"
+                                            IsEnabled="{Binding CanCrop}" Click="Crop_Click" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE73F;" ToolTip="Fit under a size…" AutomationProperties.Name="Fit under a size"
+                                            IsEnabled="{Binding CanFit}" Click="Fit_Click" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE8AB;" ToolTip="Convert to…" AutomationProperties.Name="Convert to"
+                                            IsEnabled="{Binding CanConvert}" Click="Convert_Click"
+                                            Visibility="{Binding ShowConvertButton, Converter={StaticResource Visible}}" />
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE945;" ToolTip="Run a pipeline…" AutomationProperties.Name="Run a pipeline"
+                                            IsEnabled="{Binding CanRunPipeline}" Click="RunPipeline_Click"
+                                            Visibility="{Binding HasPipelines, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- It didn't work: what to do about it. -->
+                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,4,0,0"
+                                       Visibility="{Binding IsFailed, Converter={StaticResource Visible}}">
+                                <Button Style="{StaticResource Chip}" Content="Try again" Click="Retry_Click"
+                                        Visibility="{Binding CanRetry, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource Chip}" Content="Show in Explorer" Click="ShowInFolder_Click"
+                                        Visibility="{Binding CanShowFile, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource Chip}" Content="Open log" Click="OpenLog_Click" />
                             </WrapPanel>
 
                             <!-- Crop: a ratio crops at once; a size crops on Enter or the tick. -->
-                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0"
+                            <WrapPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,2,0,0"
                                        Visibility="{Binding IsCropOpen, Converter={StaticResource Visible}}">
                                 <TextBlock Text="Crop" Foreground="{StaticResource SecondaryText}" FontSize="11" VerticalAlignment="Center" Margin="0,4,6,0" />
                                 <ItemsControl ItemsSource="{Binding CropPresets}">
@@ -280,7 +332,7 @@
                             </WrapPanel>
 
                             <!-- Format bar: one click converts (from the original) to another format. -->
-                            <ItemsControl Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0" ItemsSource="{Binding FormatChoices}"
+                            <ItemsControl Grid.Row="3" Grid.ColumnSpan="3" ItemsSource="{Binding FormatChoices}"
                                           Visibility="{Binding HasFormatBar, Converter={StaticResource Visible}}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -303,14 +355,18 @@
                         <DataTrigger Binding="{Binding IsFailed}" Value="True">
                             <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource ErrorText}" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding HasGrown}" Value="True">
+                            <Setter TargetName="SizeText" Property="Foreground" Value="{StaticResource PrimaryText}" />
+                        </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </ScrollViewer>
 
         <!-- Compact list: more results than the threshold collapse into rows with checkboxes. -->
         <Border x:Name="CompactPanel" Visibility="Collapsed" CornerRadius="10" Background="{StaticResource CardBackground}"
-                Padding="8" Margin="0,8,0,0">
+                Padding="8" Margin="10,18,10,10">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.4" />
             </Border.Effect>
@@ -343,6 +399,7 @@
                     </StackPanel>
                 </Grid>
 
+                <ScrollViewer x:Name="CompactScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <ItemsControl x:Name="CompactItems">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -359,7 +416,7 @@
                                     <CheckBox Style="{StaticResource CardCheckBox}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center"
                                               AutomationProperties.Name="{Binding Title}" Click="CompactCheck_Click" />
                                     <Border Grid.Column="1" Width="30" Height="30" Margin="8,0" CornerRadius="4" Background="#22FFFFFF"
-                                            Cursor="Hand" ToolTip="Drag into another app"
+                                            Cursor="Hand" ToolTip="Drag into another app, or double-click to open"
                                             PreviewMouseLeftButtonDown="Thumbnail_MouseDown" PreviewMouseMove="Thumbnail_MouseMove">
                                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="2" RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Border>
@@ -368,7 +425,7 @@
                                         <TextBlock x:Name="Detail" Text="{Binding CompactDetail}" Foreground="{StaticResource SecondaryText}" FontSize="11"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Dismiss" AutomationProperties.Name="Dismiss"
+                                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="{Binding DismissHint}" AutomationProperties.Name="Dismiss"
                                             Margin="0" Click="Dismiss_Click" />
                                 </Grid>
                             </Border>
@@ -382,6 +439,9 @@
                                 <DataTrigger Binding="{Binding HasSizeText}" Value="True">
                                     <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource SuccessText}" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding HasGrown}" Value="True">
+                                    <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource SecondaryText}" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsFailed}" Value="True">
                                     <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource ErrorText}" />
                                 </DataTrigger>
@@ -389,6 +449,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </ScrollViewer>
             </DockPanel>
         </Border>
     </Grid>

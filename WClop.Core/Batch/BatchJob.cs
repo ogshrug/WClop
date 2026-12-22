@@ -6,6 +6,7 @@ using WClop.Core.Images;
 using WClop.Core.Logging;
 using WClop.Core.Media;
 using WClop.Core.Optimisation;
+using WClop.Core.Processes;
 using WClop.Core.Settings;
 using WClop.Core.Storage;
 
@@ -39,6 +40,10 @@ public sealed class BatchItem(string path, string relativePath, long size) : INo
     public string Type => Format.ToString().ToUpperInvariant();
     public string? BackupPath { get; internal set; }
     public string? OutputPath { get; internal set; }
+    internal FileOptimisationResult? Result { get; set; }
+
+    /// <summary>The file to open for this row: the output if there is one, else the original.</summary>
+    public string CurrentPath => OutputPath is { } output && File.Exists(output) ? output : Path;
 
     public BatchItemState State
     {
@@ -75,7 +80,7 @@ public sealed class BatchItem(string path, string relativePath, long size) : INo
     public long Saved => NewSize is { } size ? OldSize - size : 0;
     public string OldSizeText => OptimisationJob.FormatBytes(OldSize);
     public string NewSizeText => NewSize is { } size ? OptimisationJob.FormatBytes(size) : "";
-    public string SavedText => NewSize is { } size && OldSize > 0 ? $"−{1 - (double)size / OldSize:P0}" : "";
+    public string SavedText => NewSize is { } size ? OptimisationJob.FormatChange(OldSize, size) : "";
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
     {
@@ -198,6 +203,8 @@ public sealed class BatchJob
 
     public void Stop() => _cancellation.Cancel();
 
+    public bool IsStopped => _cancellation.IsCancellationRequested;
+
     public async Task RunAsync(BatchOptions options)
     {
         var slots = new SemaphoreSlim(options.MaxConcurrent);
@@ -256,6 +263,8 @@ public sealed class BatchJob
         {
             var result = await _service.OptimiseAsync(item.Path, request, p => item.Progress = p, _cancellation.Token).ConfigureAwait(false);
             item.OutputPath = result.OutputPath;
+            item.Result = result;
+            _service.RecordSaving(result);
             item.NewSize = result.NewSize;
             item.Progress = 1;
             item.State = BatchItemState.Done;
@@ -284,7 +293,7 @@ public sealed class BatchJob
         {
             Log.Error($"Batch {Id}: {item.Path} failed", e);
             item.State = BatchItemState.Failed;
-            item.Status = e.Message;
+            item.Status = FailureText.For(e);
         }
     }
 
@@ -309,6 +318,8 @@ public sealed class BatchJob
 
                     File.Copy(item.BackupPath!, item.Path, overwrite: true);
                     _service.Markers.Set(item.Path, MarkerStatus.Original);
+                    if (item.Result is { } result)
+                        _service.ForgetSaving(result);
                     item.NewSize = null;
                     item.State = BatchItemState.Restored;
                     item.Status = "Restored";

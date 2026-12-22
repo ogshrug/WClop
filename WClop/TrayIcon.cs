@@ -9,8 +9,10 @@ using WClop.Core.Hotkeys;
 using WClop.Hotkeys;
 using WClop.Core;
 using WClop.Core.Logging;
+using WClop.Core.Optimisation;
 using WClop.Core.Processes;
 using WClop.Core.Settings;
+using WClop.Core.Storage;
 using WClop.Results;
 using WClop.Watching;
 
@@ -43,7 +45,8 @@ namespace WClop
             SettingsStore settingsStore,
             ClipboardWatcher clipboard,
             ResultsWindow results,
-            WatcherHost watchers)
+            WatcherHost watchers,
+            Func<SavingsTotal> totalSavings)
         {
             _app = app;
             _settings = settings;
@@ -77,7 +80,8 @@ namespace WClop
             logFormatsItem.CheckedChanged += (_, _) => UpdateSettings(s => s.Clipboard.LogFormats = logFormatsItem.Checked);
 
             var menu = new ContextMenuStrip();
-            menu.Items.Add(new ToolStripMenuItem("WClop") { Enabled = false });
+            var savedItem = new ToolStripMenuItem("WClop") { Enabled = false };
+            menu.Items.Add(savedItem);
             menu.Items.Add(new ToolStripMenuItem("Settings…", null, (_, _) => SettingsRequested?.Invoke())
             {
                 Font = new Font(menu.Font, FontStyle.Bold),
@@ -88,26 +92,46 @@ namespace WClop
             menu.Items.AddRange(_stateItems.Values.ToArray<ToolStripItem>());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(clipboardItem);
-            var imagesFolderItem = new ToolStripMenuItem("Optimise new images in watched folders")
+
+            // One switch per kind of watched folder that's worth having here; the rest is in Settings.
+            ToolStripMenuItem FolderItem(string text, WatcherSettings watcher)
             {
-                Checked = settings.Watching.Images.Enabled,
-                CheckOnClick = true,
-                ToolTipText = string.Join("\n", settings.Watching.Images.Folders.Select(PortablePath.Expand)),
-            };
-            imagesFolderItem.CheckedChanged += (_, _) =>
-            {
-                UpdateSettings(s => s.Watching.Images.Enabled = imagesFolderItem.Checked);
-                watchers.Restart();
-            };
-            menu.Items.Add(imagesFolderItem);
+                var item = new ToolStripMenuItem(text) { Checked = watcher.Enabled };
+                item.Click += (_, _) =>
+                {
+                    UpdateSettings(_ => watcher.Enabled = !watcher.Enabled);
+                    watchers.Restart();
+                };
+                menu.Items.Add(item);
+                return item;
+            }
+
+            var imagesFolderItem = FolderItem("Optimise new images in watched folders", settings.Watching.Images);
+            var videosFolderItem = FolderItem("Optimise new videos in watched folders", settings.Watching.Videos);
+            menu.Items.Add(new ToolStripSeparator());
+
+            var bringBackItem = new ToolStripMenuItem("Bring back the last result", null, (_, _) => results.BringBackLast());
 
             // Settings can change behind the menu's back (the first-launch guard turns watching off).
             menu.Opening += (_, _) =>
             {
                 clipboardItem.Checked = settings.Clipboard.Enabled;
-                imagesFolderItem.Checked = settings.Watching.Images.Enabled;
+                logFormatsItem.Checked = settings.Clipboard.LogFormats;
+                foreach (var (item, watcher) in new[]
+                         {
+                             (imagesFolderItem, settings.Watching.Images),
+                             (videosFolderItem, settings.Watching.Videos),
+                         })
+                {
+                    item.Checked = watcher.Enabled;
+                    item.ToolTipText = string.Join("\n", watcher.Folders.Select(PortablePath.Expand));
+                }
+
+                savedItem.Text = SavingsText(totalSavings());
+                bringBackItem.Enabled = results.CanBringBack;
                 Refresh();
             };
+            menu.Items.Add(bringBackItem);
             menu.Items.Add("Clear results", null, (_, _) =>
             {
                 results.ClearAll();
@@ -115,11 +139,14 @@ namespace WClop
             });
             menu.Items.Add("Batch optimise a folder…", null, (_, _) => BatchRequested?.Invoke());
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Open working folder", null, (_, _) => Open(paths.WorkDir));
-            menu.Items.Add("Open settings file", null, (_, _) => Open(settingsStore.Path));
-            menu.Items.Add("Open log", null, (_, _) => Open(Log.FilePath));
-            menu.Items.Add(logFormatsItem);
             menu.Items.Add(_hotkeysMenu);
+            menu.Items.Add("How WClop works…", null, (_, _) => WelcomeRequested?.Invoke());
+            var troubleshooting = new ToolStripMenuItem("Troubleshooting");
+            troubleshooting.DropDownItems.Add("Open log", null, (_, _) => Open(Log.FilePath));
+            troubleshooting.DropDownItems.Add("Open working folder", null, (_, _) => Open(paths.WorkDir));
+            troubleshooting.DropDownItems.Add("Open settings file", null, (_, _) => Open(settingsStore.Path));
+            troubleshooting.DropDownItems.Add(logFormatsItem);
+            menu.Items.Add(troubleshooting);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Exit", null, (_, _) => _app.Shutdown());
 
@@ -152,6 +179,14 @@ namespace WClop
 
         /// <summary>"Batch optimise a folder…" in the menu.</summary>
         public event Action? BatchRequested;
+
+        /// <summary>"How WClop works…" in the menu.</summary>
+        public event Action? WelcomeRequested;
+
+        /// <summary>"WClop has saved 1.2 GB across 340 files", or just the name before there's anything to say.</summary>
+        internal static string SavingsText(SavingsTotal total) => total.Files == 0
+            ? "WClop"
+            : $"WClop has saved {OptimisationJob.FormatBytes(total.Bytes)} across {total.Files:N0} {(total.Files == 1 ? "file" : "files")}";
 
         public void RequestSettings() => SettingsRequested?.Invoke();
 
@@ -293,7 +328,6 @@ namespace WClop
             }
         }
 
-        /// <summary>A placeholder icon until there's proper artwork: a coloured disc with a "W".</summary>
         /// <summary>The clipboard with a W (the app icon, from Icons8), the W in the state's colour.</summary>
         private static Icon DrawIcon(Color color)
         {

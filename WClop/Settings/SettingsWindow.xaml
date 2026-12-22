@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WClop.Settings"
         Title="WClop Settings"
-        Width="680" Height="600" MinWidth="560" MinHeight="420"
+        Width="820" Height="640" MinWidth="680" MinHeight="440"
         WindowStartupLocation="CenterScreen"
         ThemeMode="System"
         FontSize="13">
@@ -32,9 +32,53 @@
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Margin" Value="0,3" />
         </Style>
+
+        <!-- The sections down the side: across the top they wrapped into rows that swapped places when clicked. -->
+        <Style x:Key="SideTabs" TargetType="TabControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel>
+                            <ScrollViewer DockPanel.Dock="Left" Width="156" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel IsItemsHost="True" Margin="0,6,8,6" KeyboardNavigation.TabIndex="1"
+                                            KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </ScrollViewer>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                              KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" />
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Row" CornerRadius="5" Background="Transparent" Margin="0,1" Padding="0,8">
+                            <Grid>
+                                <Border x:Name="Marker" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left" Visibility="Hidden"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <ContentPresenter ContentSource="Header" Margin="12,0,8,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <TabControl Margin="8">
+    <TabControl Margin="8" Style="{StaticResource SideTabs}">
         <!-- General -->
         <TabItem Header="General">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -81,6 +125,7 @@
                         <Button Content="Open log" Padding="12,4" Margin="0,0,8,8" Click="OpenLog_Click" />
                     </WrapPanel>
 
+                    <TextBlock x:Name="SavingsText" Style="{StaticResource Hint}" Margin="0,12,0,0" Visibility="Collapsed" />
                     <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" Margin="0,12,0,0" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,0">
                         App icon based on <Hyperlink NavigateUri="https://icons8.com/icon/Gr1XbweybhTw/clipboard" RequestNavigate="Link_RequestNavigate">Clipboard</Hyperlink>
@@ -147,8 +192,6 @@
                             <ComboBoxItem Content="Audio" />
                         </ComboBox>
                     </StackPanel>
-                    <TextBlock x:Name="WatchKindNote" Style="{StaticResource Hint}" Visibility="Collapsed"
-                               Text="PDF and audio optimisation aren't built yet; these settings take effect once they are." />
 
                     <StackPanel x:Name="WatcherPanel">
                         <CheckBox Content="Optimise new files that appear in these folders" IsChecked="{Binding Enabled}" Margin="0,10,0,4" />
@@ -277,19 +320,49 @@
         <TabItem Header="Output">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="16,12,16,16">
-                    <TextBlock Style="{StaticResource Section}" Text="When an image in a watched folder is optimised" />
-                    <ComboBox x:Name="PlacementBox" Width="320" HorizontalAlignment="Left"
-                              SelectedValuePath="Value" DisplayMemberPath="Label"
-                              SelectedValue="{Binding Files.Images.Optimised}" SelectionChanged="Template_Changed" />
-                    <TextBlock Style="{StaticResource Hint}" Text="The original is always backed up first, so Restore works either way." />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Where to save" />
+                        <ComboBox x:Name="OutputKindBox" Width="160" SelectionChanged="OutputKind_Changed" AutomationProperties.Name="Kind of file">
+                            <ComboBoxItem Content="Images" IsSelected="True" />
+                            <ComboBoxItem Content="Videos" />
+                            <ComboBoxItem Content="PDFs" />
+                            <ComboBoxItem Content="Audio" />
+                        </ComboBox>
+                    </StackPanel>
 
-                    <TextBlock Style="{StaticResource Section}" Text="Name for a copy next to the original" />
-                    <TextBox x:Name="SameFolderTemplateBox" Text="{Binding Files.Images.SameFolderTemplate, UpdateSourceTrigger=PropertyChanged}" TextChanged="Template_Changed" />
-                    <TextBlock x:Name="SameFolderPreview" Style="{StaticResource Hint}" />
+                    <StackPanel x:Name="OutputPanel">
+                        <TextBlock Style="{StaticResource Section}" Text="When a file is optimised" />
+                        <ComboBox x:Name="PlacementBox" Width="320" HorizontalAlignment="Left" AutomationProperties.Name="When a file is optimised"
+                                  SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Optimised}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="The original is always backed up first, so Restore works either way." />
 
-                    <TextBlock Style="{StaticResource Section}" Text="Path for a copy in another folder" />
-                    <TextBox x:Name="SpecificFolderTemplateBox" Text="{Binding Files.Images.SpecificFolderTemplate, UpdateSourceTrigger=PropertyChanged}" TextChanged="Template_Changed" />
-                    <TextBlock x:Name="SpecificFolderPreview" Style="{StaticResource Hint}" />
+                        <TextBlock Style="{StaticResource Section}" Text="Name for a copy next to the original" />
+                        <TextBox x:Name="SameFolderTemplateBox" Text="{Binding SameFolderTemplate, UpdateSourceTrigger=PropertyChanged}" TextChanged="Template_Changed" />
+                        <TextBlock x:Name="SameFolderPreview" Style="{StaticResource Hint}" />
+
+                        <TextBlock Style="{StaticResource Section}" Text="Path for a copy in another folder" />
+                        <TextBox x:Name="SpecificFolderTemplateBox" Text="{Binding SpecificFolderTemplate, UpdateSourceTrigger=PropertyChanged}" TextChanged="Template_Changed" />
+                        <TextBlock x:Name="SpecificFolderPreview" Style="{StaticResource Hint}" />
+
+                        <StackPanel x:Name="ConvertedPanel">
+                            <TextBlock Style="{StaticResource Section}" Text="When optimising changes the format" />
+                            <ComboBox x:Name="AutoConvertedBox" Width="320" HorizontalAlignment="Left" AutomationProperties.Name="When optimising changes the format"
+                                      SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AutoConverted}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="For example HEIC to JPEG, MOV to MP4 or WAV to MP3." />
+
+                            <TextBlock Style="{StaticResource Section}" Text="When you convert a result yourself" />
+                            <ComboBox x:Name="ManuallyConvertedBox" Width="320" HorizontalAlignment="Left" AutomationProperties.Name="When you convert a result yourself"
+                                      SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding ManuallyConverted}" />
+
+                            <TextBlock Style="{StaticResource Section}" Text="Names for converted copies" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Next to the original:" />
+                            <TextBox x:Name="ConvertedSameBox" Text="{Binding ConvertedSameFolderTemplate, UpdateSourceTrigger=PropertyChanged}" TextChanged="Template_Changed" />
+                            <TextBlock x:Name="ConvertedSamePreview" Style="{StaticResource Hint}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="In another folder:" />
+                            <TextBox x:Name="ConvertedSpecificBox" Text="{Binding ConvertedSpecificFolderTemplate, UpdateSourceTrigger=PropertyChanged}" TextChanged="Template_Changed" />
+                            <TextBlock x:Name="ConvertedSpecificPreview" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </StackPanel>
 
                     <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
                                Text="%f name · %e extension · %P folder · %y %m %d year, month, day · %n month name · %w weekday · %H %M %S time · %r random · %i counter · / for subfolders" />
@@ -309,7 +382,36 @@
                     </StackPanel>
                     <CheckBox Content="Show on the screen the mouse is on" IsChecked="{Binding Ui.FollowCursorScreen}" />
 
-                    <TextBlock Style="{StaticResource Section}" Text="Drop zone" />
+                    <TextBlock Style="{StaticResource Section}" Text="Hiding" />
+                    <CheckBox Content="Hide results automatically (not while the mouse is over them)" IsChecked="{Binding Ui.AutoHideResults}" />
+                    <Grid Margin="24,0,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="Files, after (seconds)" />
+                        <TextBox Grid.Column="1" Style="{StaticResource Number}" Text="{Binding Ui.AutoHideSeconds, UpdateSourceTrigger=LostFocus}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Clipboard, after (seconds)" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Number}" Text="{Binding Ui.ClipboardAutoHideSeconds, UpdateSourceTrigger=LostFocus}" />
+                    </Grid>
+                    <CheckBox Content="Dismiss a result after dragging it into another app" IsChecked="{Binding Ui.DismissOnDrop}" />
+
+                    <TextBlock Style="{StaticResource Section}" Text="Privacy" />
+                    <CheckBox Content="Let result cards appear in screenshots and screen recordings" IsChecked="{Binding Ui.AllowInScreenshots}" />
+
+                    <!-- Format bar, compact list, Edit with -->
+                    <local:ResultCardsPanel x:Name="ResultCardsSection" />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <!-- Drop zone -->
+        <TabItem Header="Drop zone">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="16,12,16,16">
                     <CheckBox Content="Pop out a drop zone from the screen edge while dragging files" IsChecked="{Binding Ui.DropZoneEnabled}" />
                     <Grid Margin="0,4,0,0">
                         <Grid.ColumnDefinitions>
@@ -337,29 +439,6 @@
                                Text="While dragging, press and release the key on its own to bring the drop zone to the cursor; tap again to hide it. Holding the key is unaffected. Works even with the edge tab turned off." />
                     <TextBlock Style="{StaticResource Hint}"
                                Text="It stays hidden until you drag something, then peeks out of the edge. Drop image files, videos, PDFs, audio, folders, images from a browser or Outlook, or links. While holding files over it, scroll to pick Normal, Aggressive, Maximum, Half size or Gentle. Hold Alt to keep the original (a copy is saved next to it)." />
-
-                    <TextBlock Style="{StaticResource Section}" Text="Hiding" />
-                    <CheckBox Content="Hide results automatically (not while the mouse is over them)" IsChecked="{Binding Ui.AutoHideResults}" />
-                    <Grid Margin="24,0,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock Style="{StaticResource Label}" Text="Files, after (seconds)" />
-                        <TextBox Grid.Column="1" Style="{StaticResource Number}" Text="{Binding Ui.AutoHideSeconds, UpdateSourceTrigger=LostFocus}" />
-                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Clipboard, after (seconds)" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Number}" Text="{Binding Ui.ClipboardAutoHideSeconds, UpdateSourceTrigger=LostFocus}" />
-                    </Grid>
-                    <CheckBox Content="Dismiss a result after dragging it into another app" IsChecked="{Binding Ui.DismissOnDrop}" />
-
-                    <TextBlock Style="{StaticResource Section}" Text="Privacy" />
-                    <CheckBox Content="Let result cards appear in screenshots and screen recordings" IsChecked="{Binding Ui.AllowInScreenshots}" />
-
-                    <!-- Format bar, compact list, Edit with -->
-                    <local:ResultCardsPanel x:Name="ResultCardsSection" />
                 </StackPanel>
             </ScrollViewer>
         </TabItem>

@@ -1,5 +1,6 @@
 using WClop.Core.Images;
 using WClop.Core.Logging;
+using WClop.Core.Processes;
 
 namespace WClop.Core.Optimisation;
 
@@ -75,6 +76,12 @@ public sealed class OptimisationManager
         return job;
     }
 
+    /// <summary>Runs a failed job's work again, as a new job that takes its place. Null if it can't be retried.</summary>
+    public OptimisationJob? Retry(OptimisationJob job) =>
+        job is { CanRetry: true, FailedWork: { } work }
+            ? Start(job.Key, job.Source, job.DisplayName, job.SourcePath, work, "Trying again")
+            : null;
+
     /// <summary>Whether any job is still working (an automatic update waits for this).</summary>
     public bool HasRunningJobs
     {
@@ -101,6 +108,16 @@ public sealed class OptimisationManager
                 _recentlyRemoved.RemoveLast();
             if (Hovered == job)
                 Hovered = null;
+        }
+    }
+
+    /// <summary>Whether <see cref="TakeLastRemoved"/> has anything to bring back.</summary>
+    public bool HasRemoved
+    {
+        get
+        {
+            lock (_gate)
+                return _recentlyRemoved.Count > 0;
         }
     }
 
@@ -175,12 +192,14 @@ public sealed class OptimisationManager
         }
         catch (OptimisationException e)
         {
+            job.FailedWork = work;
             job.Finish(JobState.Failed, e.Message);
         }
         catch (Exception e)
         {
             Log.Error($"Job {job.DisplayName} failed", e);
-            job.Finish(JobState.Failed, e.Message);
+            job.FailedWork = work;
+            job.Finish(JobState.Failed, FailureText.For(e));
         }
         finally
         {

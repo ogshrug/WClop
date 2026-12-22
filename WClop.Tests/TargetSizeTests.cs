@@ -205,12 +205,14 @@ public sealed class BatchTests : IDisposable
         Assert.All(items, i => Assert.True(i.State is BatchItemState.Done or BatchItemState.Skipped, $"{i.RelativePath}: {i.Status}"));
         Assert.Contains(items, i => i.State == BatchItemState.Done && i.NewSize < i.OldSize);
         Assert.True(File.Exists(Path.Combine(job.BackupFolder, "Holiday", "Day 2", "beach.jpg")));
+        Assert.Equal(items.Where(i => i.State == BatchItemState.Done).Sum(i => i.Saved), _service.TotalSavings().Bytes);
 
         var restored = await job.RestoreAllAsync();
 
         Assert.Equal(items.Count, restored);
         Assert.All(items, i => Assert.Equal(originals[i.Path], File.ReadAllBytes(i.Path)));
         Assert.True(Directory.Exists(job.BackupFolder)); // batch backups are kept
+        Assert.Equal(0, _service.TotalSavings().Files);
     }
 
     [ToolsFact]
@@ -235,6 +237,7 @@ public sealed class BatchTests : IDisposable
         var job = new BatchJob(_service, items);
 
         job.Stop();
+        Assert.True(job.IsStopped);
         await job.RunAsync(new BatchOptions());
 
         Assert.All(items, i => Assert.Equal(BatchItemState.Cancelled, i.State));

@@ -59,6 +59,7 @@ namespace WClop
             var settingsStore = new SettingsStore(AppPaths.SettingsFile);
             var settings = settingsStore.Load();
             // The folder watchers are extra careful right after the very first launch.
+            var firstLaunch = settings.Watching.FirstLaunchUtc is null;
             settings.Watching.FirstLaunchUtc ??= DateTime.UtcNow;
             // Write defaults on first launch so the file exists for the user to inspect.
             settingsStore.Save(settings);
@@ -96,6 +97,11 @@ namespace WClop
 
             var pipelines = new PipelineLibrary(settings, new PipelineRunner(service, settings));
             var manager = new OptimisationManager();
+            manager.JobFinished += job =>
+            {
+                if (job is { State: JobState.Succeeded, Result: { } saved })
+                    service.RecordSaving(saved);
+            };
             // A screenshot is both copied and saved to a watched folder; this keeps it to one result card.
             var recentCopies = new RecentCopies(TimeSpan.FromSeconds(30));
             using var clipboard = new ClipboardWatcher(settings, service, manager, recentCopies) { Pipelines = pipelines };
@@ -109,7 +115,7 @@ namespace WClop
 
             var actions = new ResultActions(service, clipboard, manager, pipelines);
             var results = new ResultsWindow(manager, actions, settings);
-            using var tray = new TrayIcon(app, paths, settings, settingsStore, clipboard, results, watchers);
+            using var tray = new TrayIcon(app, paths, settings, settingsStore, clipboard, results, watchers, service.TotalSavings);
 
             using var mouseHook = new MouseHook();
             mouseHook.Start();
@@ -175,10 +181,26 @@ namespace WClop
                 settingsWindow = new SettingsWindow(settings, paths, settingsStore, hotkeys, ApplySettings, dropZone.StartPositioning);
                 settingsWindow.TryPipeline = actions.RunPipelineOnFile;
                 settingsWindow.Updater = updater;
+                settingsWindow.TotalSavings = service.TotalSavings;
                 settingsWindow.Closed += (_, _) => settingsWindow = null;
                 settingsWindow.Show();
                 settingsWindow.Activate();
             };
+
+            Welcome.WelcomeWindow? welcome = null;
+            void ShowWelcome()
+            {
+                if (welcome is null)
+                {
+                    welcome = new Welcome.WelcomeWindow(settings, ApplySettings, tray.RequestSettings);
+                    welcome.Closed += (_, _) => welcome = null;
+                    welcome.Show();
+                }
+
+                welcome.Activate();
+            }
+
+            tray.WelcomeRequested += ShowWelcome;
 
             using var ipc = new IpcHost(service, manager, settings, pipelines, clipboard, OpenBatch, ApplySettings, tray.RequestSettings);
             ipc.Start();
@@ -192,6 +214,9 @@ namespace WClop
                 OpenBatch(launch.Batch, Core.DropZone.DropPresets.All[0], keepOriginals: false);
             if (launch.Settings)
                 app.Dispatcher.BeginInvoke(() => tray.RequestSettings());
+            // Not over the top of something the user was already doing (a right-click that started the app).
+            if (firstLaunch && launch.IsEmpty)
+                app.Dispatcher.BeginInvoke(ShowWelcome);
 
             var exitCode = app.Run();
             Log.Info("WClop exiting");

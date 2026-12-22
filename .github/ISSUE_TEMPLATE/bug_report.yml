@@ -11,7 +11,7 @@ body:
     attributes:
       label: WClop version
       description: Shown in Settings → General.
-      placeholder: "0.15.0"
+      placeholder: "0.16.0"
     validations:
       required: true
   - type: dropdown
@@ -64,5 +64,5 @@ body:
     attributes:
       label: Log
       description: |
-        The relevant part of `%LOCALAPPDATA%\WClop\logs\wclop.log` (tray menu → Open log). It contains file paths, so look it over before pasting.
+        The relevant part of `%LOCALAPPDATA%\WClop\logs\wclop.log` (tray menu → Troubleshooting → Open log). It contains file paths, so look it over before pasting.
       render: text

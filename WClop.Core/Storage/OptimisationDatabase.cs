@@ -2,12 +2,16 @@ using Microsoft.Data.Sqlite;
 
 namespace WClop.Core.Storage;
 
+/// <summary>How many files were made smaller, and by how many bytes in all.</summary>
+public sealed record SavingsTotal(long Files, long Bytes);
+
 /// <summary>
 /// Local SQLite store for:
 /// <list type="bullet">
 /// <item>File markers keyed by (path, size, mtime), used when the alternate data stream is missing.</item>
 /// <item>The hash cache: input content hash + variant → output file (project.md §5 <c>optimisedFilesByHash</c>),
 /// shared by the clipboard engine and folder watchers so the same screenshot isn't processed twice.</item>
+/// <item>The space saved per original, for the running total.</item>
 /// </list>
 /// Each call opens its own (pooled) connection, so the class is safe to use from any thread.
 /// </summary>
@@ -42,6 +46,12 @@ public sealed class OptimisationDatabase
                 output_size INTEGER NOT NULL,
                 updated     INTEGER NOT NULL,
                 PRIMARY KEY (input_hash, variant)
+            );
+            CREATE TABLE IF NOT EXISTS savings (
+                original TEXT    NOT NULL PRIMARY KEY,
+                old_size INTEGER NOT NULL,
+                new_size INTEGER NOT NULL,
+                updated  INTEGER NOT NULL
             );
             """);
     }
@@ -121,6 +131,42 @@ public sealed class OptimisationDatabase
         command.Parameters.AddWithValue("$size", new FileInfo(outputPath).Length);
         command.Parameters.AddWithValue("$now", DateTime.UtcNow.Ticks);
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>Records what an original was reduced to, replacing any earlier result for it.</summary>
+    public void SetSaving(string original, long oldSize, long newSize)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO savings (original, old_size, new_size, updated) VALUES ($original, $old, $new, $now)
+            ON CONFLICT(original) DO UPDATE SET old_size = $old, new_size = $new, updated = $now
+            """;
+        command.Parameters.AddWithValue("$original", original);
+        command.Parameters.AddWithValue("$old", oldSize);
+        command.Parameters.AddWithValue("$new", newSize);
+        command.Parameters.AddWithValue("$now", DateTime.UtcNow.Ticks);
+        command.ExecuteNonQuery();
+    }
+
+    public void RemoveSaving(string original)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM savings WHERE original = $original";
+        command.Parameters.AddWithValue("$original", original);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Everything saved so far. Conversions that grew a file don't count against it.</summary>
+    public SavingsTotal TotalSavings()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*), COALESCE(SUM(old_size - new_size), 0) FROM savings WHERE new_size < old_size";
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        return new SavingsTotal(reader.GetInt64(0), reader.GetInt64(1));
     }
 
     private SqliteConnection Open()
