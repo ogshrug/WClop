@@ -280,10 +280,10 @@ public sealed class PdfAndAudioTests : IDisposable
         }
     }
 
-    private string MakeAudio(string name, string codecArgs, bool cover = false)
+    private string MakeAudio(string name, string codecArgs, bool cover = false, string source = "sine=f=440:d=6")
     {
         var path = _dir.File(name);
-        var args = new List<string> { "-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=6" };
+        var args = new List<string> { "-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", source };
         if (cover)
         {
             var art = TestImages.SaveJpeg(TestImages.Photo(300, 300), _dir.File("cover.jpg"));
@@ -336,7 +336,8 @@ public sealed class PdfAndAudioTests : IDisposable
     [ToolsFact]
     public async Task FlacBecomesAac()
     {
-        var input = MakeAudio("track.flac", "-c:a flac");
+        // Not a tone: FLAC packs one so small that whether AAC beats it depends on the FFmpeg version.
+        var input = MakeAudio("track.flac", "-c:a flac", source: "anoisesrc=d=6:c=pink:seed=1:a=0.5");
 
         var result = await _service.OptimiseAsync(input, new FileOptimisationRequest());
 
